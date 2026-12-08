@@ -54,20 +54,20 @@ To add another frontend, add an entry to `SERVICES` in `src/services.js`.
 ## Development
 
 ```sh
-npm install
-npm test            # unit tests: rewrite rules, the skip list, ranking, settings
-npm run test:rules  # loads the extension in Chromium and checks that Chrome accepts every rule
-npm run e2e         # runs real redirects against live public instances
-npm run icons   # rebuilds icons/*.png
-npm run zip     # creates sidedoor.zip for the Chrome Web Store
-npm run store   # renders the store screenshots into store/
+bun install
+bun test            # unit tests: rewrite rules, the skip list, ranking, settings
+bun run test:rules  # loads the extension in Chromium and checks that Chrome accepts every rule
+bun run e2e         # runs real redirects against live public instances
+bun run icons   # rebuilds icons/*.png
+bun run zip     # creates sidedoor.zip for the Chrome Web Store
+bun run store   # renders the store screenshots into store/
 ```
 
 To release, raise `version` in `manifest.json` and push to `main`. See [PUBLISHING.md](PUBLISHING.md).
 
-CI runs `npm test` and `npm run test:rules` on every push and pull request. `npm run e2e`
+CI runs `bun test` and `bun run test:rules` on every push and pull request. `bun run e2e`
 depends on public instances that often go down, so it runs on a weekly schedule in the
 **Live instances** workflow instead. You can also start that workflow manually.
 
 The browser tests use `CHROME_PATH`. If `CHROME_PATH` is not set, they use the newest Chromium build
-already downloaded by Playwright. Run `npx playwright install chromium` if you have none.
+already downloaded by Playwright. Run `bunx playwright install chromium` if you have none.

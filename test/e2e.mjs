@@ -1,6 +1,6 @@
 // Loads the unpacked extension in Chromium, waits for the first real instance check, then
 // drives redirects, the skip list, a manual pick in the popup, and the per-tab bypass.
-// Run: npm run e2e   (SHOTS=dir saves popup screenshots there)
+// Run: bun run e2e   (SHOTS=dir saves popup screenshots there)
 import { join } from "node:path";
 import assert from "node:assert/strict";
 import { checkRulesCompile, launchExtension, ok, step } from "./browser.mjs";

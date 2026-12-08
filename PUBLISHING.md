@@ -54,5 +54,5 @@ Until `CWS_EXTENSION_ID` is set, the release job only creates GitHub Releases.
 
 ## Store images
 
-`npm run store` loads the extension, waits for a live instance check, and renders the screenshots
+`bun run store` loads the extension, waits for a live instance check, and renders the screenshots
 and promo tile into `store/`. Run it again after changing the popup.

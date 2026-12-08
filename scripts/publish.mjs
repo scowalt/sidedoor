@@ -1,5 +1,5 @@
 // Uploads a zip to the Chrome Web Store and submits it for review.
-// Usage: node scripts/publish.mjs sidedoor.zip
+// Usage: bun scripts/publish.mjs sidedoor.zip
 // Env: CWS_TOKEN (OAuth access token), CWS_PUBLISHER_ID, CWS_EXTENSION_ID
 import { readFile } from "node:fs/promises";
 
