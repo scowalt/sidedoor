@@ -5,16 +5,13 @@
   "license": "MIT",
   "repository": "github:scowalt/sidedoor",
   "type": "module",
-  "engines": {
-    "node": ">=22"
-  },
   "scripts": {
-    "test": "node --test test/unit.test.js",
-    "test:rules": "node test/rules.mjs",
-    "e2e": "node test/e2e.mjs",
-    "icons": "node scripts/icons.mjs",
+    "test": "bun test test/unit.test.js",
+    "test:rules": "bun test/rules.mjs",
+    "e2e": "bun test/e2e.mjs",
+    "icons": "bun scripts/icons.mjs",
     "zip": "rm -f sidedoor.zip && zip -qr sidedoor.zip manifest.json src popup icons LICENSE",
-    "store": "node scripts/store.mjs"
+    "store": "bun scripts/store.mjs"
   },
   "devDependencies": {
     "playwright": "^1.65.1"

@@ -1,6 +1,6 @@
 # Chrome Web Store listing
 
-Copy these into the Developer Dashboard. The images in this folder come from `npm run store`.
+Copy these into the Developer Dashboard. The images in this folder come from `bun run store`.
 
 ## Store listing tab
 

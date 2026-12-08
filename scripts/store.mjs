@@ -1,6 +1,6 @@
 // Renders the Chrome Web Store images into store/: 1280x800 screenshots of the real popup
 // (after a live instance check) and the 440x280 promo tile.
-// Run: npm run store
+// Run: bun run store
 import { mkdir, readFile } from "node:fs/promises";
 import { launchExtension } from "../test/browser.mjs";
 
