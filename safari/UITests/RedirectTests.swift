@@ -1,16 +1,25 @@
 import XCTest
 
-/// Turns Sidedoor on in Settings, then checks that Safari sends x.com to a Nitter instance.
-/// Needs a simulator past its first boot: a freshly erased one lists no apps in Settings for minutes.
+/// Turns Sidedoor on in Settings, grants it website access later, then checks that Safari sends x.com to a
+/// Nitter instance without anyone tapping the popup's refresh button.
+/// Run it with scripts/safari-test: it needs a simulator that has never run Sidedoor, because Safari
+/// keeps an extension's storage and website access in the simulator.
 @MainActor
 final class RedirectTests: XCTestCase {
     let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
     let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
 
     func testXRedirectsToNitterAndBack() throws {
-        enableExtension()
+        allowExtension()
+        // Someone who turns the extension on grants website access afterwards, while Safari is open. By then the
+        // extension has started and, without access, found every instance unreachable. Redirects must start once
+        // access arrives, with Safari left running.
         safari.launch()
-        // The first instance check runs when the extension starts, so the first visits may load x.com.
+        safari.open(URL(string: "https://example.com/")!)
+        sleep(30)
+        allowAllWebsites()
+        safari.activate()
+        // Granting access starts an instance check that takes a few seconds, so the first visits may load x.com.
         var host = ""
         for _ in 0..<6 {
             safari.open(URL(string: "https://x.com/jack")!)
@@ -19,7 +28,7 @@ final class RedirectTests: XCTestCase {
             if !host.isEmpty && !isX(host) { break }
         }
         attachScreenshot("Redirected")
-        XCTAssertFalse(isX(host), "Safari stayed on \(host) instead of a Nitter instance")
+        XCTAssertFalse(isX(host), "Safari stayed on \(host) after access was granted, instead of going to a Nitter instance")
 
         // "Open on x.com" turns redirects off for this tab only.
         safari.buttons["MoreMenuButton"].tap()
@@ -39,9 +48,23 @@ final class RedirectTests: XCTestCase {
 
     private func isX(_ host: String) -> Bool { host.hasSuffix("x.com") || host.hasSuffix("twitter.com") }
 
-    private func enableExtension() {
+    private func allowExtension() {
         // Safari lists the extension once its app has run, as it does after an install from TestFlight.
         XCUIApplication().launch()
+        openExtensionSettings()
+        let allow = settings.switches["Allow Extension"].firstMatch
+        XCTAssertTrue(allow.waitForExistence(timeout: 5))
+        // The labelled switch spans the row; its toggle sits at the trailing edge.
+        if allow.value as? String == "0" { allow.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap() }
+    }
+
+    private func allowAllWebsites() {
+        openExtensionSettings()
+        tap(settings, "All Websites")
+        settings.cells["Allow"].tap()
+    }
+
+    private func openExtensionSettings() {
         settings.launch()
         tap(settings, "Apps")
         tap(settings, "Safari")
@@ -49,12 +72,6 @@ final class RedirectTests: XCTestCase {
         let sidedoor = settings.buttons["com.scowalt.sidedoor.extension"]
         XCTAssertTrue(sidedoor.waitForExistence(timeout: 10), "Safari doesn't list Sidedoor")
         sidedoor.tap()
-        let allow = settings.switches["Allow Extension"].firstMatch
-        XCTAssertTrue(allow.waitForExistence(timeout: 5))
-        // The labelled switch spans the row; its toggle sits at the trailing edge.
-        if allow.value as? String == "0" { allow.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap() }
-        tap(settings, "All Websites")
-        settings.cells["Allow"].tap()
     }
 
     private func tap(_ app: XCUIApplication, _ label: String) {

@@ -82,13 +82,15 @@ On a Mac with Xcode and `xcodegen`:
 
 ```sh
 cd safari && xcodegen generate   # Sidedoor.xcodeproj; bundles manifest.json, src, popup, icons
-xcodebuild test -project Sidedoor.xcodeproj -scheme Sidedoor \
-  -destination 'platform=iOS Simulator,name=iPhone 17'
+cd .. && scripts/safari-test     # generates the project too, then runs the UI tests on a fresh simulator
 ```
 
-The UI test turns the extension on in the simulator's Settings, opens `x.com/jack`, checks it
-lands on a Nitter instance, and that **Open on x.com** goes back. Use a simulator that has
-booted before: on a freshly erased one, Settings doesn't list Safari yet.
+The UI test turns the extension on in the simulator's Settings, opens Safari, grants **All Websites** half a
+minute later, opens `x.com/jack` without touching the popup's refresh button, checks it lands on a Nitter
+instance, and that **Open on x.com** goes back. Safari keeps an extension's storage and website access in the
+simulator, and a clone shares them, so `scripts/safari-test` creates a new simulator for every run and deletes it
+afterwards. A new simulator lists Safari in Settings only after it has been up for a while, so a run takes about
+fifteen minutes.
 
 `scripts/testflight build`, `validate` and `upload` archive the app, sign it for the App Store
 and send it to TestFlight. Signing files live in `~/.config/sidedoor/signing`; the script's
