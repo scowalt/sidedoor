@@ -3,18 +3,14 @@
 // Run: bun run e2e   (SHOTS=dir saves popup screenshots there)
 import { join } from "node:path";
 import assert from "node:assert/strict";
-import { checkRulesCompile, launchExtension, ok, step } from "./browser.mjs";
+import { checkRulesCompile, launchExtension, ok, redirectTarget, step } from "./browser.mjs";
 
 const shots = process.env.SHOTS;
 const { context, worker, id } = await launchExtension();
 
-  try {
+try {
   const storage = () => worker.evaluate(() => chrome.storage.local.get(null));
-  const instanceFor = async (host) => {
-    const rules = await worker.evaluate(() => chrome.declarativeNetRequest.getDynamicRules());
-    const rule = rules.find((r) => r.action.type === "redirect" && r.condition.regexFilter.includes(host));
-    return rule && new URL(rule.action.redirect.regexSubstitution.replace(/\\\d/g, "")).origin;
-  };
+  const instanceFor = (host) => redirectTarget(worker, host);
   /**
    * Navigates and returns the URL the main frame ended up requesting. Read from requests, not
    * page.url(): sites that refuse headless Chrome leave page.url() on the previous page.
@@ -47,70 +43,6 @@ const { context, worker, id } = await launchExtension();
   ok(`checked in ${Math.round((Date.now() - started) / 1000)} s`);
 
   const page = await context.newPage();
-
-  step("Login wall");
-  // Like nuku.trabun.org on 2026-12-10: a probe gets only the bot check, and a browser that passes it gets a 401.
-  const wallServer = Bun.serve({
-    port: 0,
-    fetch: (req) =>
-      req.headers.get("sec-fetch-mode") === "navigate"
-        ? new Response("401 Authorization Required", { status: 401, headers: { "WWW-Authenticate": 'Basic realm="Authorization required"' } })
-        : new Response("<title>Just a moment...</title>", { status: 403, headers: { "Content-Type": "text/html" } }),
-  });
-  const openServer = Bun.serve({ port: 0, fetch: () => new Response("<title>Nitter</title>", { headers: { "Content-Type": "text/html" } }) });
-  const setNitter = (nitter) =>
-    worker.evaluate(async (nitter) => {
-      const { settings = {} } = await chrome.storage.sync.get("settings");
-      await chrome.storage.sync.set({ settings: { ...settings, nitter } });
-    }, nitter);
-  const until = async (what, check, ms = 15_000) => {
-    const since = Date.now();
-    while (!(await check())) {
-      if (Date.now() - since > ms) throw new Error(`timed out waiting until ${what}`);
-      await new Promise((r) => setTimeout(r, 250));
-    }
-  };
-  try {
-    const wall = `http://127.0.0.1:${wallServer.port}`;
-    const open = `http://127.0.0.1:${openServer.port}`;
-    await setNitter({ enabled: true, choice: "auto", custom: [wall, open] });
-    await until("both instances are probed", async () => (await storage()).health[wall] && (await storage()).health[open]);
-    // Auto falls back to an amber instance when none is green; here the wall is simply the fastest.
-    await worker.evaluate(
-      async ([wall, open]) => {
-        const { health } = await chrome.storage.local.get("health");
-        health[wall] = { state: "up", ms: 1, checkedAt: Date.now() };
-        health[open] = { state: "up", ms: 2, checkedAt: Date.now() };
-        await chrome.storage.local.set({ health });
-      },
-      [wall, open],
-    );
-    await until("Auto picks the wall", async () => (await instanceFor("twitter")) === wall);
-    assert.equal(await go(page, "https://x.com/jack"), `${wall}/jack`);
-    ok(`x.com/jack → ${wall}/jack, which answers 401 with WWW-Authenticate`);
-
-    await until("the wall is marked down", async () => (await storage()).health[wall]?.reason === "login required")
-      .catch(async (error) => assert.fail(`${error.message}; its health is ${JSON.stringify((await storage()).health[wall])}`));
-    assert.equal((await storage()).health[wall].state, "down");
-    ok("the instance is marked down: login required");
-    await until("the redirect moves", async () => (await instanceFor("twitter")) === open);
-    ok(`the redirect moved to ${open}`);
-    await page.waitForURL(`${open}/jack`, { timeout: 15_000 });
-    ok(`the tab moved to ${open}/jack`);
-
-    const checker = await context.newPage();
-    await checker.goto(`chrome-extension://${id}/popup/popup.html`);
-    await checker.evaluate(() => chrome.runtime.sendMessage({ type: "check" }));
-    await checker.close();
-    assert.equal((await storage()).health[open].state, "up");
-    assert.equal((await storage()).health[wall].reason, "login required");
-    assert.equal(await instanceFor("twitter"), open);
-    ok("a full check, which sees only the bot check, leaves it down");
-  } finally {
-    await setNitter({ enabled: true, choice: "auto", custom: [] });
-    wallServer.stop(true);
-    openServer.stop(true);
-  }
 
   step("Redirects");
   const nitter = await instanceFor("twitter");

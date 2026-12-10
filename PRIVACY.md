@@ -11,7 +11,10 @@ accounts and no servers of its own.
 - **Instance health** (whether each instance was up and how fast it answered) is saved in
   `chrome.storage.local` on this device only.
 - **The pages you visit** are matched against redirect rules by Chrome itself
-  (`declarativeNetRequest`). Sidedoor never reads or stores your browsing history.
+  (`declarativeNetRequest`). Sidedoor never stores your browsing history.
+- **Login prompts on instances.** Sidedoor sees the status of each page your browser loads
+  (`webRequest`), to notice when an instance asks for a username and password. It then saves only
+  that instance's health as down, not the page you were on.
 
 ## Network requests Sidedoor makes
 

@@ -40,6 +40,7 @@ Redirects X, Reddit, Instagram, YouTube and Imgur links to alternative privacy f
 | --- | --- |
 | `declarativeNetRequest` | Redirects requests for x.com, reddit.com, instagram.com, youtube.com and imgur.com to the chosen frontend instance before the original page loads. |
 | `storage` | Saves the user's settings (services on or off, chosen and custom instances) and the latest instance health results. |
+| `webRequest` | Reads the status and `WWW-Authenticate` header of pages loaded from frontend instances, so an instance that asks for a username and password is marked down and the tab moves to another instance. It doesn't block or change any request. |
 | `alarms` | Re-checks which frontend instances are online every 6 hours. |
 | Host permissions (`<all_urls>`) | Redirect rules need access to the original sites, and the health check loads a page from each frontend instance. Instances come from a public list that changes often, and users can add their own, so their domains are not known in advance. |
 
