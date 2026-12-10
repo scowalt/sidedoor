@@ -66,11 +66,17 @@ final class SignInSheetTests: SafariTestCase {
         field.tap()
         field.typeText(instance + "\n")
         sleep(2)
-        // Adding an instance picks it; Auto is what moves the tab on.
+        // Adding an instance picks it, and Sidedoor never moves a tab off a picked instance, so switch to Auto.
+        // A tap can go to closing the keyboard, so tap until X's header reads "127.0.0.1:<port> · auto".
         let auto = safari.staticTexts["Auto"].firstMatch
         XCTAssertTrue(auto.waitForExistence(timeout: 5), "The popup has no Auto row")
-        auto.tap()
-        sleep(5)
+        let onAuto = safari.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS '127.0.0.1' AND label CONTAINS '· auto'")).firstMatch
+        for _ in 0..<3 where !onAuto.exists {
+            auto.tap()
+            sleep(3)
+        }
         attachScreenshot("Added under Auto")
+        XCTAssertTrue(onAuto.exists, "Tapping Auto didn't switch X to Auto")
     }
 }
