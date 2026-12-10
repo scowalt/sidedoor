@@ -9,12 +9,16 @@
 const CHALLENGE =
   /just a moment|making sure you(?:&#39;|')re not a bot|checking you are not a bot|prove you(?:&#39;|')re human|verify you are human|gandalf|anubis|cf-chl|ddos-guard|challenge-platform|bunny-shield|mod_pow_captcha|tc-challenge/i;
 
+export const LOGIN_REQUIRED = "login required";
+
 /**
  * @param {number} status
  * @param {string} body
+ * @param {string | null} [wwwAuthenticate] the WWW-Authenticate response header
  * @returns {{ state: HealthState, reason?: string }}
  */
-export function classify(status, body) {
+export function classify(status, body, wwwAuthenticate = null) {
+  if ((status === 401 || status === 407) && wwwAuthenticate) return { state: "down", reason: LOGIN_REQUIRED };
   if (status === 429) return { state: "down", reason: "rate limited" };
   if (status === 451) return { state: "down", reason: "suspended" };
   if (CHALLENGE.test(body)) return { state: "challenge", reason: "bot check" };
@@ -37,11 +41,24 @@ export async function probe(instance, path, timeoutMs = 8000) {
       cache: "no-store",
     });
     const body = (await res.text()).slice(0, 50_000);
-    return { ...classify(res.status, body), ms: Math.round(performance.now() - started), checkedAt: Date.now() };
+    return { ...classify(res.status, body, res.headers.get("www-authenticate")), ms: Math.round(performance.now() - started), checkedAt: Date.now() };
   } catch (error) {
     const reason = error?.name === "TimeoutError" ? "timeout" : "unreachable";
     return { state: "down", reason, ms: null, checkedAt: Date.now() };
   }
+}
+
+/**
+ * The health to store after a probe. A login wall stays down until `keepMs` has passed, because the
+ * wall often sits behind a bot check that is all a probe gets to see.
+ * @param {Health | undefined} stored
+ * @param {Health} probed
+ * @param {number} keepMs
+ * @returns {Health}
+ */
+export function afterProbe(stored, probed, keepMs) {
+  const walled = stored?.reason === LOGIN_REQUIRED && probed.checkedAt - stored.checkedAt < keepMs;
+  return walled ? stored : probed;
 }
 
 const RANK = { up: 0, challenge: 1, unknown: 2, down: 3 };
