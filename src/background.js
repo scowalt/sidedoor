@@ -27,15 +27,16 @@ async function start() {
 chrome.permissions.onAdded.addListener(() => checkInstances());
 chrome.permissions.onRemoved.addListener(() => checkInstances());
 
-// Safari never calls a webRequest listener registered with a `types` filter, so the type is checked here.
-// Safari also holds back a 401 until its sign-in sheet closes, so on iPhone this runs when you tap Cancel.
+// Safari never calls a webRequest listener registered with a `types` filter, so there the listener checks the
+// type itself. Safari also holds back a 401 until its sign-in sheet closes, so on iPhone this runs on Cancel.
+const safari = location.protocol === "safari-web-extension:";
 chrome.webRequest.onHeadersReceived.addListener(
   ({ type, statusCode, responseHeaders, tabId, url }) => {
     if (type !== "main_frame") return;
     const auth = responseHeaders?.find((h) => h.name.toLowerCase() === "www-authenticate")?.value ?? null;
     if (classify(statusCode, "", auth).reason === LOGIN_REQUIRED) leaveLoginWall(tabId, url);
   },
-  { urls: ["<all_urls>"] },
+  safari ? { urls: ["<all_urls>"] } : { urls: ["<all_urls>"], types: ["main_frame"] },
   ["responseHeaders"],
 );
 
