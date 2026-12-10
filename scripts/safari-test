@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Runs the Safari UI tests on a new iOS simulator and deletes it afterwards. Runs on macOS with Xcode
+# and xcodegen.
+#
+#   scripts/safari-test                      run every UI test
+#   scripts/safari-test -only-testing:UITests/RedirectTests/testXRedirectsToNitterAndBack
+#
+# Safari keeps an extension's storage, redirect rules and website access per simulator, and a
+# clone of a simulator shares them with the original. A simulator that has run Sidedoor before
+# therefore starts with access already granted, which hides the bug the test looks for. Each run
+# creates its own simulator. Settings lists Safari only after a new simulator has been up for a
+# while, so the tests start about eleven minutes in.
+#
+# SIDEDOOR_SIMULATOR sets the device model (default iPhone 17).
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+model=${SIDEDOOR_SIMULATOR:-iPhone 17}
+udid=
+
+cleanup() {
+  [[ -z $udid ]] || { xcrun simctl shutdown "$udid" 2>/dev/null; xcrun simctl delete "$udid"; } || true
+}
+trap cleanup EXIT
+
+runtime=$(xcrun simctl list runtimes available | sed -n 's/.* - \(com\.apple\.CoreSimulator\.SimRuntime\.iOS-[0-9-]*\)$/\1/p' | tail -1)
+udid=$(xcrun simctl create "sidedoor-test-$$" "$model" "$runtime")
+echo "Warming up simulator $udid; this takes about eleven minutes before the tests start." >&2
+xcrun simctl boot "$udid"
+xcrun simctl bootstatus "$udid" -b >/dev/null
+sleep 300
+xcrun simctl launch "$udid" com.apple.mobilesafari >/dev/null
+sleep 20
+xcrun simctl shutdown "$udid"
+xcrun simctl boot "$udid"
+xcrun simctl bootstatus "$udid" -b >/dev/null
+xcrun simctl launch "$udid" com.apple.Preferences >/dev/null
+sleep 240
+
+cd "$root/safari"
+xcodegen generate
+xcodebuild test -project Sidedoor.xcodeproj -scheme Sidedoor -destination "id=$udid" "$@"

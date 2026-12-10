@@ -23,6 +23,10 @@ async function start() {
   if (!checkedAt || Date.now() - checkedAt > CHECK_EVERY_MINUTES * 60_000) await checkInstances();
 }
 
+// Safari reports a grant of All Websites as permissions.onRemoved, Chrome as onAdded. Either way, look again.
+chrome.permissions.onAdded.addListener(() => checkInstances());
+chrome.permissions.onRemoved.addListener(() => checkInstances());
+
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === "check") checkInstances();
 });
@@ -37,6 +41,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
 
 /** Probes instances of enabled services that have never been checked (a service just turned on, a custom instance just added). */
 async function probeUnchecked() {
+  if (!(await hasHostAccess())) return;
   const [settings, local] = await Promise.all([loadSettings(), loadLocal()]);
   const unchecked = SERVICES.filter((s) => settings[s.id].enabled)
     .flatMap((s) => probeTargets(s, instancesFor(s.id, settings, local)))
@@ -86,11 +91,18 @@ const sortKeys = (value) =>
       ? value.map(sortKeys)
       : value;
 
+/**
+ * Safari asks for website access after the extension starts. Until it's granted, every probe fails,
+ * and storing those failures would mark every instance down and drop every redirect until the next check.
+ */
+const hasHostAccess = () => chrome.permissions.contains({ origins: ["*://*/*"] });
+
 let checking = null;
 
 /** Refreshes the public instance list, then probes every instance of the enabled services. */
 function checkInstances() {
   checking ??= busy(async () => {
+    if (!(await hasHostAccess())) return;
     const lists = await refreshLists();
     const [settings, local] = await Promise.all([loadSettings(), loadLocal()]);
     const enabled = SERVICES.filter((s) => settings[s.id].enabled);
