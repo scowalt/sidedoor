@@ -3,18 +3,14 @@
 // Run: bun run e2e   (SHOTS=dir saves popup screenshots there)
 import { join } from "node:path";
 import assert from "node:assert/strict";
-import { checkRulesCompile, launchExtension, ok, step } from "./browser.mjs";
+import { checkRulesCompile, launchExtension, ok, redirectTarget, step } from "./browser.mjs";
 
 const shots = process.env.SHOTS;
 const { context, worker, id } = await launchExtension();
 
 try {
   const storage = () => worker.evaluate(() => chrome.storage.local.get(null));
-  const instanceFor = async (host) => {
-    const rules = await worker.evaluate(() => chrome.declarativeNetRequest.getDynamicRules());
-    const rule = rules.find((r) => r.action.type === "redirect" && r.condition.regexFilter.includes(host));
-    return rule && new URL(rule.action.redirect.regexSubstitution.replace(/\\\d/g, "")).origin;
-  };
+  const instanceFor = (host) => redirectTarget(worker, host);
   /**
    * Navigates and returns the URL the main frame ended up requesting. Read from requests, not
    * page.url(): sites that refuse headless Chrome leave page.url() on the previous page.

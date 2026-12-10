@@ -39,7 +39,9 @@ After installing the app, open **Settings → Apps → Safari → Extensions →
   - **Green:** working, with the response time.
   - **Amber:** the instance shows a bot check (Anubis, Cloudflare). A normal browser usually
     gets through after a short wait.
-  - **Red:** down, rate limited, or suspended.
+  - **Red:** down, rate limited, suspended, or behind a login. A bot check can hide a login from the
+    health check, so when a tab you're sent to asks for a username and password, Sidedoor marks that
+    instance down, sends the tab to the next one, and skips it until a check at least 6 hours later.
 
   Click the refresh button in the popup to check again now.
 - **Choosing an instance.** By default each service is set to **Auto**, which uses the fastest
@@ -63,7 +65,7 @@ To add another frontend, add an entry to `SERVICES` in `src/services.js`.
 ```sh
 bun install
 bun test            # unit tests: rewrite rules, the skip list, ranking, settings
-bun run test:rules  # loads the extension in Chromium and checks that Chrome accepts every rule
+bun run test:rules  # loads the extension in Chromium: Chrome accepts every rule, a login wall marks an instance down
 bun run e2e         # runs real redirects against live public instances
 bun run icons   # rebuilds icons/*.png
 bun run zip     # creates sidedoor.zip for the Chrome Web Store

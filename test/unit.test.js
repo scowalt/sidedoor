@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SERVICES, normalizeInstance, originalUrl, serviceById } from "../src/services.js";
-import { classify, pickInstance, rankInstances } from "../src/health.js";
+import { afterProbe, classify, pickInstance, rankInstances } from "../src/health.js";
 import { activeInstances, buildRules, withDefaults } from "../src/state.js";
 
 const INSTANCE = "https://front.example";
@@ -91,6 +91,28 @@ test("classify tells working instances from bot checks and failures", () => {
   assert.equal(classify(429, "Oh noes").state, "down");
   assert.equal(classify(451, "suspended").state, "down");
   assert.equal(classify(502, "").state, "down");
+});
+
+test("classify counts a login wall as down, even behind a bot check", () => {
+  assert.deepEqual(classify(401, "401 Authorization Required", 'Basic realm="Authorization required"'), { state: "down", reason: "login required" });
+  assert.deepEqual(classify(401, "<title>Just a moment...</title>", "Basic"), { state: "down", reason: "login required" });
+  assert.deepEqual(classify(407, "", 'Basic realm="proxy"'), { state: "down", reason: "login required" });
+  assert.equal(classify(401, "<title>mod_pow_captcha</title>", null).state, "challenge", "a proof-of-work 401 without the header stays a bot check");
+  assert.equal(classify(403, "<title>Just a moment...</title>", null).state, "challenge");
+  assert.equal(classify(200, "<title>Nitter</title>", "Basic").state, "up", "the header only matters on a 401 or 407");
+});
+
+test("a login wall stays down until it expires, whatever the probe sees", () => {
+  const hour = 3_600_000;
+  const wall = { state: "down", reason: "login required", ms: null, checkedAt: 0 };
+  const challenge = (checkedAt) => ({ state: "challenge", reason: "bot check", ms: 300, checkedAt });
+  const up = (checkedAt) => ({ state: "up", ms: 90, checkedAt });
+  assert.equal(afterProbe(wall, challenge(hour), 6 * hour), wall);
+  assert.equal(afterProbe(wall, up(hour), 6 * hour), wall);
+  assert.deepEqual(afterProbe(wall, challenge(6 * hour), 6 * hour), challenge(6 * hour), "the mark expires");
+  const timeout = { state: "down", reason: "timeout", ms: null, checkedAt: 0 };
+  assert.deepEqual(afterProbe(timeout, challenge(hour), 6 * hour), challenge(hour), "other down results end at the next probe");
+  assert.deepEqual(afterProbe(undefined, up(hour), 6 * hour), up(hour));
 });
 
 test("auto picks the fastest working instance and skips down ones", () => {

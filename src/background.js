@@ -1,5 +1,5 @@
 import { SERVICES } from "./services.js";
-import { forEachLimited, probe } from "./health.js";
+import { LOGIN_REQUIRED, afterProbe, classify, forEachLimited, probe } from "./health.js";
 import {
   INSTANCE_LIST_URL,
   activeInstances,
@@ -26,6 +26,15 @@ async function start() {
 // Safari reports a grant of All Websites as permissions.onRemoved, Chrome as onAdded. Either way, look again.
 chrome.permissions.onAdded.addListener(() => checkInstances());
 chrome.permissions.onRemoved.addListener(() => checkInstances());
+
+chrome.webRequest.onHeadersReceived.addListener(
+  ({ statusCode, responseHeaders, tabId, url }) => {
+    const auth = responseHeaders?.find((h) => h.name.toLowerCase() === "www-authenticate")?.value ?? null;
+    if (classify(statusCode, "", auth).reason === LOGIN_REQUIRED) leaveLoginWall(tabId, url);
+  },
+  { urls: ["<all_urls>"], types: ["main_frame"] },
+  ["responseHeaders"],
+);
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === "check") checkInstances();
@@ -154,13 +163,32 @@ function probeAll(targets) {
   return busy(() =>
     forEachLimited(unique, PROBES_IN_FLIGHT, async ([instance, path]) => {
       const result = await probe(instance, path);
-      healthWrites = healthWrites.then(async () => {
-        const { health = {} } = await chrome.storage.local.get("health");
-        await chrome.storage.local.set({ health: { ...health, [instance]: result } });
-      });
-      await healthWrites;
+      await storeHealth(instance, (stored) => afterProbe(stored, result, CHECK_EVERY_MINUTES * 60_000));
     }),
   );
+}
+
+/** Updates one instance's health. Writes run one at a time, so none overwrites another. */
+function storeHealth(instance, update) {
+  healthWrites = healthWrites.then(async () => {
+    const { health = {} } = await chrome.storage.local.get("health");
+    await chrome.storage.local.set({ health: { ...health, [instance]: update(health[instance]) } });
+  });
+  return healthWrites;
+}
+
+/**
+ * A tab hit an instance's login wall. Probes often see only the bot check in front of the wall, so
+ * this marks the instance down, which moves the redirect, and sends the tab to the next instance.
+ */
+async function leaveLoginWall(tabId, url) {
+  const { origin, pathname, search, hash } = new URL(url);
+  const [settings, local] = await Promise.all([loadSettings(), loadLocal()]);
+  const service = SERVICES.find((s) => settings[s.id].enabled && instancesFor(s.id, settings, local).includes(origin));
+  if (!service) return;
+  await storeHealth(origin, () => ({ state: "down", reason: LOGIN_REQUIRED, ms: null, checkedAt: Date.now() }));
+  const next = activeInstances(settings, await loadLocal())[service.id];
+  if (tabId >= 0 && next && next !== origin) await chrome.tabs.update(tabId, { url: next + pathname + search + hash });
 }
 
 async function bypassTab(tabId, url) {
