@@ -55,7 +55,12 @@ final class RedirectTests: XCTestCase {
         let allow = settings.switches["Allow Extension"].firstMatch
         XCTAssertTrue(allow.waitForExistence(timeout: 5))
         // The labelled switch spans the row; its toggle sits at the trailing edge.
-        if allow.value as? String == "0" { allow.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap() }
+        // Under load a tap can miss, so check the toggle after each one.
+        for _ in 0..<3 where allow.value as? String != "1" {
+            allow.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+            sleep(2)
+        }
+        XCTAssertEqual(allow.value as? String, "1", "Allow Extension is still off after tapping it")
     }
 
     private func allowAllWebsites() {
