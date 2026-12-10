@@ -36,20 +36,30 @@ class SafariTestCase: XCTestCase {
 
     func openExtensionSettings() {
         settings.launch()
-        tap(settings, "Apps")
-        tap(settings, "Safari")
-        tap(settings, "Extensions")
         let sidedoor = settings.buttons["com.scowalt.sidedoor.extension"]
+        // Under load a tap can miss, so tap each row until the next one shows.
+        let path = ["Apps", "Safari", "Extensions"]
+        for (i, label) in path.enumerated() {
+            let next = i + 1 < path.count ? row(settings, path[i + 1]) : sidedoor
+            for _ in 0..<3 {
+                tap(settings, label)
+                if next.waitForExistence(timeout: 8) { break }
+            }
+        }
         XCTAssertTrue(sidedoor.waitForExistence(timeout: 10), "Safari doesn't list Sidedoor")
         sidedoor.tap()
     }
 
-    func tap(_ app: XCUIApplication, _ label: String) {
+    func row(_ app: XCUIApplication, _ label: String) -> XCUIElement {
         let rows = NSPredicate(
             format: "(label == %@ OR identifier == %@) AND elementType IN %@",
             label, label, [XCUIElement.ElementType.button, .staticText, .cell].map(\.rawValue)
         )
-        let target = app.descendants(matching: .any).matching(rows).firstMatch
+        return app.descendants(matching: .any).matching(rows).firstMatch
+    }
+
+    func tap(_ app: XCUIApplication, _ label: String) {
+        let target = row(app, label)
         _ = target.waitForExistence(timeout: 10)
         // Settings lists are lazy: rows below the fold don't exist until scrolled to.
         for _ in 0..<10 where !(target.exists && target.isHittable) { app.swipeUp() }
