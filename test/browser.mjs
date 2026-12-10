@@ -108,6 +108,18 @@ export async function checkLoginWall(context, worker, id) {
     assert.ok(probes > before, "the check probed the instance");
     assert.deepEqual(await health().then((h) => [h.state, h.reason]), ["down", "login required"]);
     ok("a later probe that sees only the bot check leaves it down");
+
+    // In Safari, Open on x.com closes a sign-in sheet, and only then does the wall arrive.
+    const [{ id: tabId }] = await worker.evaluate((url) => chrome.tabs.query({ url }), `${other}/jack`);
+    const marked = (await health()).checkedAt;
+    const walledAgain = page.waitForResponse((r) => r.url() === `${walled}/jack`, { timeout: 20_000 });
+    await popup.evaluate(([tabId, url]) => chrome.runtime.sendMessage({ type: "bypass", tabId, url }), [tabId, `${walled}/jack`]);
+    await walledAgain;
+    await waitFor("the instance to be marked again", async () => (await health()).checkedAt > marked);
+    await new Promise((r) => setTimeout(r, 1000));
+    // Playwright cancels the password prompt, which leaves Chrome's error page in the tab.
+    assert.ok(!page.url().startsWith(other), `a bypassed tab was moved to ${page.url()}`);
+    ok("a tab taken off the frontends stays where it was sent");
   } finally {
     await Promise.all([page.close(), popup.close()]);
     wall.stop(true);

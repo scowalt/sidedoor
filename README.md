@@ -42,6 +42,8 @@ After installing the app, open **Settings → Apps → Safari → Extensions →
   - **Red:** down, rate limited, suspended, or behind a login. A bot check can hide a login from the
     health check, so when a tab you're sent to asks for a username and password, Sidedoor marks that
     instance down, sends the tab to the next one, and skips it until a check at least 6 hours later.
+    Safari on iPhone tells Sidedoor about the password prompt only once it closes, so there you tap
+    **Cancel** first.
 
   Click the refresh button in the popup to check again now.
 - **Choosing an instance.** By default each service is set to **Auto**, which uses the fastest
@@ -80,19 +82,21 @@ depends on public instances that often go down, so it runs on a weekly schedule 
 
 ### Safari app
 
-On a Mac with Xcode and `xcodegen`:
+On a Mac with Xcode, `xcodegen` and Bun:
 
 ```sh
 cd safari && xcodegen generate   # Sidedoor.xcodeproj; bundles manifest.json, src, popup, icons
 cd .. && scripts/safari-test     # generates the project too, then runs the UI tests on a fresh simulator
 ```
 
-The UI test turns the extension on in the simulator's Settings, opens Safari, grants **All Websites** half a
-minute later, opens `x.com/jack` without touching the popup's refresh button, checks it lands on a Nitter
-instance, and that **Open on x.com** goes back. Safari keeps an extension's storage and website access in the
-simulator, and a clone shares them, so `scripts/safari-test` creates a new simulator for every run and deletes it
-afterwards. A new simulator lists Safari in Settings only after it has been up for a while, so a run takes about
-fifteen minutes.
+The first UI test turns the extension on in the simulator's Settings, opens Safari, grants **All Websites**
+half a minute later, opens `x.com/jack` without touching the popup's refresh button, checks it lands on a
+Nitter instance, and that **Open on x.com** goes back. The second adds a local instance with a password on it,
+which `scripts/safari-test` starts, and checks that after **Cancel** on Safari's sign-in sheet the tab moves
+to another instance and the popup shows the walled one as "login required". Safari keeps an extension's
+storage and website access in the simulator, and a clone shares them, so `scripts/safari-test` creates a new
+simulator for every run and deletes it afterwards. A new simulator lists Safari in Settings only after it has
+been up for a while, so a run takes about fifteen minutes.
 
 `scripts/testflight build`, `validate` and `upload` archive the app, sign it for the App Store
 and send it to TestFlight. Signing files live in `~/.config/sidedoor/signing`; the script's

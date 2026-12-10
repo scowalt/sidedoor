@@ -27,12 +27,16 @@ async function start() {
 chrome.permissions.onAdded.addListener(() => checkInstances());
 chrome.permissions.onRemoved.addListener(() => checkInstances());
 
+// Safari never calls a webRequest listener registered with a `types` filter, so there the listener checks the
+// type itself. Safari also holds back a 401 until its sign-in sheet closes, so on iPhone this runs on Cancel.
+const safari = location.protocol === "safari-web-extension:";
 chrome.webRequest.onHeadersReceived.addListener(
-  ({ statusCode, responseHeaders, tabId, url }) => {
+  ({ type, statusCode, responseHeaders, tabId, url }) => {
+    if (type !== "main_frame") return;
     const auth = responseHeaders?.find((h) => h.name.toLowerCase() === "www-authenticate")?.value ?? null;
     if (classify(statusCode, "", auth).reason === LOGIN_REQUIRED) leaveLoginWall(tabId, url);
   },
-  { urls: ["<all_urls>"], types: ["main_frame"] },
+  safari ? { urls: ["<all_urls>"] } : { urls: ["<all_urls>"], types: ["main_frame"] },
   ["responseHeaders"],
 );
 
@@ -180,6 +184,8 @@ function storeHealth(instance, update) {
 /**
  * A tab hit an instance's login wall. Probes often see only the bot check in front of the wall, so
  * this marks the instance down, which moves the redirect, and sends the tab to the next instance.
+ * A tab that Open on x.com took off the frontends stays put: in Safari, leaving the sign-in sheet that
+ * way is what delivers the wall.
  */
 async function leaveLoginWall(tabId, url) {
   const { origin, pathname, search, hash } = new URL(url);
@@ -188,7 +194,9 @@ async function leaveLoginWall(tabId, url) {
   if (!service) return;
   await storeHealth(origin, () => ({ state: "down", reason: LOGIN_REQUIRED, ms: null, checkedAt: Date.now() }));
   const next = activeInstances(settings, await loadLocal())[service.id];
-  if (tabId >= 0 && next && next !== origin) await chrome.tabs.update(tabId, { url: next + pathname + search + hash });
+  const bypassed = (await chrome.declarativeNetRequest.getSessionRules()).some((r) => r.id === tabId);
+  if (tabId < 0 || !next || next === origin || bypassed) return;
+  await chrome.tabs.update(tabId, { url: next + pathname + search + hash });
 }
 
 async function bypassTab(tabId, url) {
