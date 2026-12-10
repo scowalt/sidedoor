@@ -195,7 +195,8 @@ async function leaveLoginWall(tabId, url) {
   await storeHealth(origin, () => ({ state: "down", reason: LOGIN_REQUIRED, ms: null, checkedAt: Date.now() }));
   const next = activeInstances(settings, await loadLocal())[service.id];
   const bypassed = (await chrome.declarativeNetRequest.getSessionRules()).some((r) => r.id === tabId);
-  if (tabId >= 0 && next && next !== origin && !bypassed) await chrome.tabs.update(tabId, { url: next + pathname + search + hash });
+  if (tabId < 0 || !next || next === origin || bypassed) return;
+  await chrome.tabs.update(tabId, { url: next + pathname + search + hash });
 }
 
 async function bypassTab(tabId, url) {
