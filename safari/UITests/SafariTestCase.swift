@@ -37,16 +37,22 @@ class SafariTestCase: XCTestCase {
     func openExtensionSettings() {
         settings.launch()
         let sidedoor = settings.buttons["com.scowalt.sidedoor.extension"]
-        // Under load a tap can miss, so tap each row until the next one shows.
-        let path = ["Apps", "Safari", "Extensions"]
-        for (i, label) in path.enumerated() {
-            let next = i + 1 < path.count ? row(settings, path[i + 1]) : sidedoor
-            for _ in 0..<3 {
-                tap(settings, label)
-                if next.waitForExistence(timeout: 8) { break }
+        // Settings may reopen on the screen it was left on, and under load a tap can land on the wrong row.
+        // So each pass looks at where Settings is and takes one step toward Sidedoor's page.
+        for _ in 0..<12 where !sidedoor.waitForExistence(timeout: 2) {
+            if settings.navigationBars["Extensions"].exists {
+                continue
+            } else if settings.navigationBars["Safari"].exists {
+                tap(settings, "Extensions")
+            } else if settings.navigationBars["Apps"].exists {
+                tap(settings, "Safari")
+            } else if settings.navigationBars.buttons["BackButton"].exists {
+                settings.navigationBars.buttons["BackButton"].tap()
+            } else {
+                tap(settings, "Apps")
             }
         }
-        XCTAssertTrue(sidedoor.waitForExistence(timeout: 10), "Safari doesn't list Sidedoor")
+        XCTAssertTrue(sidedoor.exists, "Safari doesn't list Sidedoor")
         sidedoor.tap()
     }
 
