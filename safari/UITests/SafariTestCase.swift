@@ -67,8 +67,10 @@ class SafariTestCase: XCTestCase {
     func tap(_ app: XCUIApplication, _ label: String) {
         let target = row(app, label)
         _ = target.waitForExistence(timeout: 10)
-        // Settings lists are lazy: rows below the fold don't exist until scrolled to.
-        for _ in 0..<10 where !(target.exists && target.isHittable) { app.swipeUp() }
+        // Settings lists are lazy: rows below the fold don't exist until scrolled to. Settings' search bar covers
+        // the bottom of the screen and takes taps meant for a row under it, so scroll a row clear of it too.
+        let clear = { target.exists && target.isHittable && target.frame.maxY < app.frame.maxY - 100 }
+        for _ in 0..<10 where !clear() { app.swipeUp() }
         target.tap()
     }
 
