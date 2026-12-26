@@ -5,10 +5,17 @@
 1. Raise `version` in `manifest.json`.
 2. Push to `main`.
 
-CI runs the tests. Then the **release** job submits the new zip to the Chrome Web Store for review
-and creates a GitHub Release tagged `v<version>` with the zip attached. Pushes that don't change
-the version release nothing. If a release fails partway, rerun the job: it skips any step that
-already finished.
+After tests pass, the **release** job checks the configured Chrome Web Store item on every push
+to `main`. It uploads the zip and submits it for review unless that version is already published
+or submitted. It also creates the GitHub Release `v<version>` if it doesn't exist.
+A GitHub Release alone does not confirm store submission.
+
+If `:publish` fails with `INVALID_ITEM_METADATA`, open the item in the
+[Developer Dashboard](https://chrome.google.com/webstore/devconsole) and click **Why can't I submit?**
+Fix the listed issues. For missing permission justifications, update [`store/listing.md`](store/listing.md)
+and enter the approved text on **Privacy**. Click **Save draft**, then rerun the failed job or push
+the change to `main`. Check **Status** for the review result. The store publishes the update
+automatically after approval.
 
 The store accepts no uploads while it reviews a version. A version pushed during a review gets a
 warning on the run and goes to the store on the next push to `main` after the review, or when you
